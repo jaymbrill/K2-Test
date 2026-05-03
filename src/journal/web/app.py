@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import os
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any
 
 import mistune
-from fastapi import FastAPI, Form, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from journal.config import initialize_journal_dir, load_config
@@ -17,6 +15,7 @@ from journal.prompts import list_prompt_sets, load_prompt_set
 from journal.storage import (
     all_tags,
     compute_streak,
+    entry_path_for_date,
     existing_entries_for_date,
     iter_entries,
     load_entry_for_date,
@@ -27,9 +26,6 @@ from journal.utils.dates import friendly_date
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-app = FastAPI(title="Daily Journal", docs_url=None, redoc_url=None)
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
-
 _md = mistune.create_markdown(escape=False, plugins=["strikethrough"])
 
 
@@ -37,13 +33,16 @@ def render_md(text: str) -> str:
     return _md(text) if text else ""
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_journal_dir()
+    yield
+
+
+app = FastAPI(title="Daily Journal", docs_url=None, redoc_url=None, lifespan=lifespan)
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["markdown"] = render_md
 templates.env.filters["friendly_date"] = lambda d: friendly_date(d) if d else ""
-
-
-@app.on_event("startup")
-def on_startup() -> None:
-    initialize_journal_dir()
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -70,8 +69,7 @@ def index(
     tag_counts = all_tags()
     popular_tags = sorted(tag_counts.items(), key=lambda x: x[1], reverse=True)[:20]
 
-    return templates.TemplateResponse("index.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "index.html", {
         "entries": entries,
         "popular_tags": popular_tags,
         "filter_tag": tag,
@@ -99,8 +97,7 @@ def view_entry(request: Request, date_str: str) -> HTMLResponse:
     prev_date = dates[idx - 1].isoformat() if idx > 0 else None
     next_date = dates[idx + 1].isoformat() if idx >= 0 and idx < len(dates) - 1 else None
 
-    return templates.TemplateResponse("entry.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "entry.html", {
         "entry": entry,
         "prev_date": prev_date,
         "next_date": next_date,
@@ -121,8 +118,7 @@ def new_entry_form(request: Request) -> HTMLResponse:
     except FileNotFoundError:
         default_ps = None
 
-    return templates.TemplateResponse("new.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "new.html", {
         "prompt_sets": prompt_sets,
         "default_set": default_set,
         "default_questions": default_ps.questions if default_ps else [],
@@ -158,37 +154,26 @@ def get_prompt_questions(name: str) -> dict:
 async def create_entry(request: Request) -> RedirectResponse:
     form = await request.form()
     prompt_set_name = str(form.get("prompt_set", "morning"))
-    tags_raw = str(form.get("tags", ""))
-    mood_raw = str(form.get("mood", ""))
 
     try:
         ps = load_prompt_set(prompt_set_name)
     except FileNotFoundError:
         raise HTTPException(status_code=400, detail=f"Unknown prompt set: {prompt_set_name}")
 
-    tags = sorted({t.strip().lower() for t in tags_raw.split(",") if t.strip()})
-
+    tags: list[str] = []
     mood: int | None = None
-    if mood_raw.strip().isdigit():
-        mood = int(mood_raw.strip())
+    body_parts: list[str] = []
 
-    body_parts = []
     for q in ps.questions:
+        val = str(form.get(q.id, "")).strip()
         if q.type == "tags":
-            val = str(form.get(q.id, ""))
-            extra = sorted({t.strip().lower() for t in val.split(",") if t.strip()})
-            tags = sorted(set(tags) | set(extra))
-            continue
-        if q.type == "int" and q.id == "mood":
-            val = str(form.get(q.id, "")).strip()
+            tags = sorted(set(tags) | {t.strip().lower() for t in val.split(",") if t.strip()})
+        elif q.type == "int" and q.id == "mood":
             if val.isdigit():
                 mood = int(val)
-            continue
-        val = str(form.get(q.id, "")).strip()
-        if val:
+        elif val:
             body_parts.append(f"## {q.text}\n\n{val}")
 
-    body = "\n\n".join(body_parts)
     today = date.today()
     existing = existing_entries_for_date(today)
 
@@ -198,15 +183,13 @@ async def create_entry(request: Request) -> RedirectResponse:
         prompt_set=prompt_set_name,
         tags=tags,
         mood=mood,
-        body=body,
+        body="\n\n".join(body_parts),
     )
 
     if existing:
-        from journal.storage import entry_path_for_date
-        path = entry_path_for_date(today, timestamped=True)
-        entry.path = str(path)
+        entry.path = str(entry_path_for_date(today, timestamped=True))
 
-    saved = save_entry(entry)
+    save_entry(entry)
     return RedirectResponse(url=f"/entry/{today.isoformat()}", status_code=303)
 
 
@@ -214,17 +197,16 @@ async def create_entry(request: Request) -> RedirectResponse:
 def stats_page(request: Request) -> HTMLResponse:
     entries = sorted(iter_entries(), key=lambda e: e.date)
     if not entries:
-        return templates.TemplateResponse("stats.html", {
-            "request": request,
-            "empty": True,
-        })
+        return templates.TemplateResponse(request, "stats.html", {"empty": True})
 
     current_streak, longest_streak = compute_streak()
     moods = [e.mood for e in entries if e.mood is not None]
     avg_mood = round(sum(moods) / len(moods), 1) if moods else None
 
-    recent = entries[-60:]
-    mood_data = [{"date": e.date.isoformat(), "mood": e.mood} for e in recent]
+    mood_data = [
+        {"date": e.date.isoformat(), "mood": e.mood}
+        for e in entries[-60:]
+    ]
 
     tag_counts = all_tags()
     top_tags = sorted(tag_counts.items(), key=lambda x: x[1], reverse=True)[:15]
@@ -234,8 +216,7 @@ def stats_page(request: Request) -> HTMLResponse:
         key = e.date.strftime("%Y-%m")
         monthly[key] = monthly.get(key, 0) + 1
 
-    return templates.TemplateResponse("stats.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "stats.html", {
         "empty": False,
         "total": len(entries),
         "current_streak": current_streak,
