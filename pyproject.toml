@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "daily-journal-cli"
+version = "0.1.0"
+description = "A command-line journaling tool with configurable prompts"
+requires-python = ">=3.10"
+dependencies = [
+    "click>=8.1",
+    "python-frontmatter>=1.1",
+    "PyYAML>=6.0",
+    "dateparser>=1.1",
+    "rich>=13.0",
+]
+
+[project.scripts]
+journal = "journal.cli:cli"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/journal"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
