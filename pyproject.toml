@@ -23,6 +23,13 @@ dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
 ]
+web = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "mistune>=3.0",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/journal"]

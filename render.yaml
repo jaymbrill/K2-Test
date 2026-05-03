@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: daily-journal
+    runtime: python
+    buildCommand: pip install -e ".[web]"
+    startCommand: uvicorn journal.web.app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: JOURNAL_DIR
+        value: /data/journal
+      - key: PYTHON_VERSION
+        value: "3.11.0"
+    disk:
+      name: journal-data
+      mountPath: /data/journal
+      sizeGB: 1

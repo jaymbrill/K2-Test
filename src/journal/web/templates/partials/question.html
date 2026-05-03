@@ -1,0 +1,35 @@
+{% if q.type == 'text' %}
+<div class="q-block">
+  <label for="q_{{ q.id }}">{{ q.text }}</label>
+  {% if q.multiline %}
+  <textarea name="{{ q.id }}" id="q_{{ q.id }}" rows="4"></textarea>
+  {% else %}
+  <input type="text" name="{{ q.id }}" id="q_{{ q.id }}">
+  {% endif %}
+</div>
+{% elif q.type == 'int' %}
+<div class="q-block">
+  <label for="q_{{ q.id }}">{{ q.text }}</label>
+  <div class="range-row">
+    <input type="range" name="{{ q.id }}" id="q_{{ q.id }}"
+           min="{{ q.min or 1 }}" max="{{ q.max or 10 }}"
+           value="{{ ((q.min or 1) + (q.max or 10)) // 2 }}"
+           oninput="this.nextElementSibling.textContent = this.value">
+    <span class="val">{{ ((q.min or 1) + (q.max or 10)) // 2 }}</span>
+  </div>
+</div>
+{% elif q.type == 'bool' %}
+<div class="q-block">
+  <label>{{ q.text }}</label>
+  <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
+    <input type="checkbox" name="{{ q.id }}" id="q_{{ q.id }}" value="true">
+    <span style="color:var(--text)">Yes</span>
+  </label>
+</div>
+{% elif q.type == 'tags' %}
+<div class="q-block">
+  <label for="q_{{ q.id }}">{{ q.text }}</label>
+  <input type="text" name="{{ q.id }}" id="q_{{ q.id }}" placeholder="work, gratitude, health">
+  <div class="hint">Comma-separated tags</div>
+</div>
+{% endif %}

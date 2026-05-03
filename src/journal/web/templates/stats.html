@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Stats — Journal{% endblock %}
+
+{% block head %}
+<style>
+  .bar-row { display:flex; align-items:center; gap:0.75rem; margin-bottom:0.4rem; }
+  .bar-row .lbl { min-width:100px; font-size:0.82rem; color:var(--muted); text-align:right; }
+  .bar-row .bar-wrap { flex:1; background:var(--surface2); border-radius:4px; height:14px; overflow:hidden; }
+  .bar-row .bar-fill { background:var(--accent); height:100%; border-radius:4px; transition:width .3s; }
+  .bar-row .cnt { min-width:2rem; font-size:0.8rem; color:var(--muted); }
+
+  .mood-chart { display:flex; align-items:flex-end; gap:3px; height:80px; margin-top:0.75rem; }
+  .mood-bar { flex:1; min-width:4px; background:var(--accent); border-radius:2px 2px 0 0; opacity:0.75; }
+  .mood-bar.missing { background:var(--border); opacity:0.4; }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="container">
+  <h1 style="font-size:1.3rem;font-weight:700;margin-bottom:1.5rem;">Stats</h1>
+
+  {% if empty %}
+  <div class="card" style="text-align:center;padding:3rem;color:var(--muted);">
+    No entries yet. <a href="/new">Write your first one →</a>
+  </div>
+  {% else %}
+
+  <div class="stat-grid" style="margin-bottom:1.75rem;">
+    <div class="stat-box">
+      <div class="val">{{ total }}</div>
+      <div class="lbl">Total entries</div>
+    </div>
+    <div class="stat-box">
+      <div class="val">{{ current_streak }}</div>
+      <div class="lbl">Current streak (days)</div>
+    </div>
+    <div class="stat-box">
+      <div class="val">{{ longest_streak }}</div>
+      <div class="lbl">Longest streak (days)</div>
+    </div>
+    {% if avg_mood %}
+    <div class="stat-box">
+      <div class="val">{{ avg_mood }}</div>
+      <div class="lbl">Avg mood (1–10)</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;flex-wrap:wrap;">
+
+    {% if mood_data %}
+    <div class="card">
+      <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.5rem;">Mood trend (last {{ mood_data|length }} entries)</div>
+      <div class="mood-chart">
+        {% for d in mood_data %}
+        {% if d.mood %}
+        <div class="mood-bar" style="height:{{ (d.mood / 10 * 100)|int }}%;" title="{{ d.date }}: {{ d.mood }}/10"></div>
+        {% else %}
+        <div class="mood-bar missing" style="height:10%;" title="{{ d.date }}: no mood"></div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:0.4rem;font-size:0.75rem;color:var(--muted);">
+        <span>{{ mood_data[0].date }}</span>
+        <span>{{ mood_data[-1].date }}</span>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if top_tags %}
+    <div class="card">
+      <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.75rem;">Top tags</div>
+      {% set max_count = top_tags[0][1] %}
+      {% for tag, count in top_tags %}
+      <div class="bar-row">
+        <span class="lbl">{{ tag }}</span>
+        <div class="bar-wrap">
+          <div class="bar-fill" style="width:{{ (count / max_count * 100)|int }}%;"></div>
+        </div>
+        <span class="cnt">{{ count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if monthly %}
+    <div class="card" style="grid-column:1/-1;">
+      <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.75rem;">Entries per month</div>
+      {% set max_month = monthly | map(attribute=1) | max %}
+      {% for month, count in monthly %}
+      <div class="bar-row">
+        <span class="lbl">{{ month }}</span>
+        <div class="bar-wrap">
+          <div class="bar-fill" style="width:{{ (count / max_month * 100)|int }}%;background:var(--green);"></div>
+        </div>
+        <span class="cnt">{{ count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+  </div>
+
+  <p style="margin-top:1.5rem;font-size:0.8rem;color:var(--muted);">
+    Entries from {{ first_date.isoformat() }} to {{ last_date.isoformat() }}
+  </p>
+
+  {% endif %}
+</div>
+{% endblock %}

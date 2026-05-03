@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ entry.date | friendly_date }} — Journal{% endblock %}
+
+{% block body %}
+<div class="container">
+
+  <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+    <a href="/" style="color:var(--muted);font-size:0.85rem;">← All entries</a>
+    <span style="color:var(--border);">|</span>
+    {% if prev_date %}
+    <a href="/entry/{{ prev_date }}" style="color:var(--muted);font-size:0.85rem;">‹ {{ prev_date }}</a>
+    {% endif %}
+    {% if next_date %}
+    <a href="/entry/{{ next_date }}" style="color:var(--muted);font-size:0.85rem;">{{ next_date }} ›</a>
+    {% endif %}
+  </div>
+
+  <div style="margin-bottom:1.5rem;">
+    <h1 style="font-size:1.5rem;font-weight:700;color:var(--text);">
+      {{ entry.date | friendly_date }}
+    </h1>
+    <div style="margin-top:0.5rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap;">
+      <span style="font-size:0.82rem;color:var(--muted);">{{ entry.prompt_set }}</span>
+      {% if entry.mood %}
+      <span style="font-size:0.82rem;color:var(--accent);">
+        Mood: {{ entry.mood }}/10
+        <span style="margin-left:0.3rem;">
+          {% for i in range(1, 11) %}
+          <span class="mood-pip {% if i <= entry.mood %}filled{% endif %}"></span>
+          {% endfor %}
+        </span>
+      </span>
+      {% endif %}
+      <span style="font-size:0.8rem;color:var(--muted);">{{ entry.created_at.strftime('%H:%M') if entry.created_at else '' }}</span>
+    </div>
+    {% if entry.tags %}
+    <div style="margin-top:0.75rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+      {% for tag in entry.tags %}
+      <a href="/?tag={{ tag }}" class="badge">{{ tag }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card prose" style="line-height:1.75;">
+    {{ entry.body | markdown | safe }}
+  </div>
+
+</div>
+{% endblock %}

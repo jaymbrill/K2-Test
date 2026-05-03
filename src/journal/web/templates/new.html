@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}New Entry — Journal{% endblock %}
+
+{% block head %}
+<style>
+  .q-block { margin-bottom: 1.25rem; }
+  .q-block label { font-size: 0.92rem; color: var(--text); margin-bottom: 0.4rem; }
+  .q-block .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem; }
+  .range-row { display:flex; gap:0.5rem; align-items:center; }
+  .range-row input[type=range] { flex:1; accent-color:var(--accent); }
+  .range-row .val { min-width:2rem; text-align:center; color:var(--accent); font-weight:700; }
+  #questions-loading { color:var(--muted); font-size:0.9rem; padding:1rem 0; display:none; }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="container" style="max-width:680px;">
+  <h1 style="font-size:1.3rem;font-weight:700;margin-bottom:0.5rem;">New Entry</h1>
+  <p style="color:var(--muted);font-size:0.88rem;margin-bottom:1.75rem;">{{ today }}</p>
+
+  {% if has_today %}
+  <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.75rem 1rem;margin-bottom:1.5rem;color:var(--yellow);font-size:0.88rem;">
+    You already have an entry for today. Submitting will create a second timestamped entry.
+  </div>
+  {% endif %}
+
+  <form method="post" action="/new" id="journal-form">
+
+    <div class="q-block">
+      <label>Prompt set</label>
+      <select name="prompt_set" id="prompt-set-select">
+        {% for name, desc in prompt_sets %}
+        <option value="{{ name }}" {% if name == default_set %}selected{% endif %}>
+          {{ name }}{% if desc %} — {{ desc }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div id="questions-loading">Loading questions…</div>
+    <div id="questions-container">
+      {% for q in default_questions %}
+        {% include "partials/question.html" %}
+      {% endfor %}
+    </div>
+
+    <div style="display:flex;gap:0.75rem;margin-top:1.75rem;">
+      <button type="submit" class="btn btn-primary">Save entry</button>
+      <a href="/" class="btn btn-ghost">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+const select = document.getElementById('prompt-set-select');
+const container = document.getElementById('questions-container');
+const loading = document.getElementById('questions-loading');
+
+function renderQuestion(q) {
+  let html = `<div class="q-block">`;
+  html += `<label for="q_${q.id}">${q.text}</label>`;
+
+  if (q.type === 'text') {
+    if (q.multiline) {
+      html += `<textarea name="${q.id}" id="q_${q.id}" rows="4"></textarea>`;
+    } else {
+      html += `<input type="text" name="${q.id}" id="q_${q.id}">`;
+    }
+  } else if (q.type === 'int') {
+    const min = q.min ?? 1, max = q.max ?? 10;
+    html += `<div class="range-row">
+      <input type="range" name="${q.id}" id="q_${q.id}" min="${min}" max="${max}" value="${Math.floor((min+max)/2)}"
+        oninput="this.nextElementSibling.textContent = this.value">
+      <span class="val">${Math.floor((min+max)/2)}</span>
+    </div>`;
+  } else if (q.type === 'bool') {
+    html += `<label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
+      <input type="checkbox" name="${q.id}" id="q_${q.id}" value="true">
+      <span style="color:var(--text)">Yes</span>
+    </label>`;
+  } else if (q.type === 'tags') {
+    html += `<input type="text" name="${q.id}" id="q_${q.id}" placeholder="work, gratitude, health">`;
+    html += `<div class="hint">Comma-separated tags</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+async function loadQuestions(name) {
+  loading.style.display = 'block';
+  container.innerHTML = '';
+  try {
+    const res = await fetch(`/prompts/${name}/questions`);
+    const data = await res.json();
+    container.innerHTML = data.questions.map(renderQuestion).join('');
+  } catch (e) {
+    container.innerHTML = '<p style="color:var(--red)">Failed to load questions.</p>';
+  } finally {
+    loading.style.display = 'none';
+  }
+}
+
+select.addEventListener('change', () => loadQuestions(select.value));
+</script>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Journal — Entries{% endblock %}
+
+{% block body %}
+<div class="container-wide">
+
+  <form method="get" action="/" style="margin-bottom:1.5rem;">
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
+      <div style="flex:2;min-width:180px;">
+        <label>Search text</label>
+        <input type="text" name="text" value="{{ filter_text }}" placeholder="Full-text search…">
+      </div>
+      <div style="flex:1;min-width:130px;">
+        <label>Tag</label>
+        <input type="text" name="tag" value="{{ filter_tag }}" placeholder="e.g. work">
+      </div>
+      <div style="flex:1;min-width:130px;">
+        <label>From</label>
+        <input type="text" name="from" value="{{ filter_from }}" placeholder="2026-01-01">
+      </div>
+      <div style="flex:1;min-width:130px;">
+        <label>To</label>
+        <input type="text" name="to" value="{{ filter_to }}" placeholder="today">
+      </div>
+      <div>
+        <button class="btn btn-primary" type="submit">Search</button>
+      </div>
+      {% if filter_tag or filter_text or filter_from or filter_to %}
+      <div>
+        <a href="/" class="btn btn-ghost">Clear</a>
+      </div>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if popular_tags %}
+  <div style="margin-bottom:1.5rem;display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+    <span style="font-size:0.8rem;color:var(--muted);margin-right:0.25rem;">Tags:</span>
+    {% for tag, count in popular_tags %}
+    <a href="/?tag={{ tag }}" class="badge {% if filter_tag == tag %}badge-accent{% endif %}">
+      {{ tag }} <span style="opacity:0.6">{{ count }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div style="margin-bottom:1rem;color:var(--muted);font-size:0.85rem;">
+    {% if filter_tag or filter_text or filter_from or filter_to %}
+      {{ total }} result{{ 's' if total != 1 else '' }} found
+    {% else %}
+      {{ total }} entr{{ 'ies' if total != 1 else 'y' }} total
+    {% endif %}
+  </div>
+
+  {% if entries %}
+  <div style="display:flex;flex-direction:column;gap:0.75rem;">
+    {% for entry in entries %}
+    <a href="/entry/{{ entry.date.isoformat() }}" style="text-decoration:none;">
+      <div class="card" style="display:flex;gap:1.25rem;align-items:flex-start;transition:border-color .15s;">
+        <div style="min-width:90px;text-align:right;">
+          <div style="font-size:0.8rem;color:var(--muted);">{{ entry.date.strftime('%b %-d') }}</div>
+          <div style="font-size:0.75rem;color:var(--muted);opacity:.6;">{{ entry.date.strftime('%Y') }}</div>
+          {% if entry.mood %}
+          <div style="margin-top:0.4rem;font-size:0.85rem;color:var(--accent);">{{ entry.mood }}/10</div>
+          {% endif %}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;color:var(--text);margin-bottom:0.35rem;">
+            {{ entry.date | friendly_date }}
+          </div>
+          {% if entry.body %}
+          <div style="color:var(--muted);font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            {{ entry.body | replace('\n', ' ') | replace('#', '') | truncate(160) }}
+          </div>
+          {% endif %}
+          {% if entry.tags %}
+          <div style="margin-top:0.5rem;display:flex;flex-wrap:wrap;gap:0.3rem;">
+            {% for tag in entry.tags %}
+            <span class="badge" style="font-size:0.72rem;">{{ tag }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        <div style="color:var(--border);font-size:0.8rem;white-space:nowrap;">{{ entry.prompt_set }}</div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card" style="text-align:center;padding:3rem;color:var(--muted);">
+    {% if filter_tag or filter_text or filter_from or filter_to %}
+      No entries matched your search.
+    {% else %}
+      No entries yet. <a href="/new">Write your first one →</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
